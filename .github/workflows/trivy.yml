@@ -1,0 +1,29 @@
+name: Security Scan (Trivy & Gitleaks)
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch: # İstediğiniz zaman manuel butonla tetiklemek için
+
+jobs:
+  security-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full git history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Tüm commit geçmişini tarayabilmek için şart
+
+      - name: Run Gitleaks (Git History Secret Scan)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Trivy vulnerability & misconfig scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          scanners: 'vuln,secret,misconfig'
+          format: 'table'
+          severity: 'CRITICAL,HIGH,MEDIUM'
