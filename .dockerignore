@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+.git/
+.github/
+.vscode/
+.vs/
+tests/
+deploy/
+*.md
+**/TestResults/

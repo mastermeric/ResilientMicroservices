@@ -1,0 +1,21 @@
+## .NET
+bin/
+obj/
+*.user
+*.suo
+.vs/
+TestResults/
+*.log
+publish/
+artifacts/
+
+## Secrets / local config
+.env
+*.local.json
+appsettings.*.local.json
+
+## IDE
+.idea/
+.vscode/*
+!.vscode/launch.json
+!.vscode/tasks.json

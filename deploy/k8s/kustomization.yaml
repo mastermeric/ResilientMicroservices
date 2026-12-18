@@ -1,0 +1,8 @@
+# Create the shared secret first (never commit it):
+#   kubectl create secret generic platform-api-key --from-literal=api-key="$(openssl rand -hex 32)"
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - customer-service.yaml
+  - notification-service.yaml
+  - order-service.yaml

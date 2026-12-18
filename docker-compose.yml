@@ -1,0 +1,62 @@
+# Local stack:  docker compose up --build
+#   order        http://localhost:5186/swagger
+#   customer     http://localhost:5294/swagger
+#   notification http://localhost:5227/swagger
+#   prometheus   http://localhost:9090
+#   jaeger       http://localhost:16686
+# The API key and chaos switch below are for LOCAL DEMO ONLY.
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  stop_grace_period: 40s          # > HostOptions.ShutdownTimeout (30 s)
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  environment: &common-env
+    Security__ApiKey: ${API_KEY:-local-dev-key-change-me}
+    Swagger__Enabled: "true"
+    OTEL_EXPORTER_OTLP_ENDPOINT: http://jaeger:4317
+
+services:
+  customer:
+    <<: *service-defaults
+    build: { context: ., args: { SERVICE: CustomerService } }
+    ports: ["5294:8080"]
+    environment:
+      <<: *common-env
+      Chaos__Enabled: ${CHAOS_ENABLED:-true}
+    healthcheck: &healthcheck
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health/live HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q 200"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  notification:
+    <<: *service-defaults
+    build: { context: ., args: { SERVICE: NotificationService } }
+    ports: ["5227:8080"]
+    healthcheck: *healthcheck
+
+  order:
+    <<: *service-defaults
+    build: { context: ., args: { SERVICE: OrderService } }
+    ports: ["5186:8080"]
+    environment:
+      <<: *common-env
+      Services__Customer__BaseUrl: http://customer:8080
+      Services__Notification__BaseUrl: http://notification:8080
+    healthcheck: *healthcheck
+    # Deliberately NO depends_on: Order must start and stay up without its dependencies.
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    volumes: ["./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["9090:9090"]
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.62.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["16686:16686"]
